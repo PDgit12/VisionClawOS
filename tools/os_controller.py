@@ -10,7 +10,7 @@ logger = logging.getLogger("jarvis.tools.os_controller")
 
 # Dangerous shell commands that must NEVER be executed via AppleScript
 BLOCKED_SHELL_PATTERNS = [
-    r"\brm\s+(-[rfRF]+\s+)?/",     # rm -rf / or rm /
+    r"\brm\s+(-[rfRF]+\s+)?",      # rm -rf
     r"\bsudo\b",                     # Any sudo command
     r"\bcurl\b",                     # Network exfiltration
     r"\bwget\b",                     # Network download
@@ -43,6 +43,9 @@ BLOCKED_SHELL_PATTERNS = [
     r";",                            # Command separator
     r"`",                            # Backtick execution
     r"\$\(",                         # Subshell execution
+    r"osascript\s+-e",               # Nested osascript
+    r"system\s+events",              # Potential for broad System Events manipulation
+    r"do\s+shell\s+script"           # Do shell script catchall
 ]
 
 # Only these app names are allowed (whitelist approach for safety)
@@ -76,6 +79,10 @@ def _is_script_safe(script: str) -> tuple[bool, str]:
         if re.search(pattern, script, re.IGNORECASE):
             return False, f"BLOCKED: Script contains dangerous pattern matching '{pattern}'."
 
+    # Check for excessive quotes that could be used for escaping
+    if script.count("'") > 4 or script.count('"') > 4:
+         return False, "BLOCKED: Script contains too many quotes, possible injection attempt."
+
     return True, "Script is safe."
 
 
@@ -85,13 +92,13 @@ def _is_app_name_safe(app_name: str) -> tuple[bool, str]:
     Returns (is_safe, reason).
     """
     # Check for shell injection characters
-    dangerous_chars = [";", "|", "&", "`", "$", "(", ")", "{", "}", "<", ">", "\\", "'", '"', "\n", "\r"]
+    dangerous_chars = [";", "|", "&", "`", "$", "(", ")", "{", "}", "<", ">", "\\", "'", '"', "\n", "\r", "\x00"]
     for char in dangerous_chars:
         if char in app_name:
             return False, f"BLOCKED: App name contains dangerous character '{char}'."
 
     # Check for path traversal
-    if ".." in app_name or "/" in app_name:
+    if ".." in app_name or "/" in app_name or "~" in app_name:
         return False, "BLOCKED: App name contains path traversal characters."
 
     # Whitelist check

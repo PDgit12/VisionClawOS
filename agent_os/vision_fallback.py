@@ -3,6 +3,9 @@ import os
 import json
 from PIL import Image, ImageDraw, ImageFont
 import uuid
+import tempfile
+import atexit
+import shutil
 
 class SetOfMarkVisionFallback:
     """
@@ -14,11 +17,25 @@ class SetOfMarkVisionFallback:
     rather than hallucinating screen percentages.
     """
     
-    def __init__(self, output_dir="/tmp/visionclaw_buffers"):
-        self.output_dir = output_dir
-        os.makedirs(self.output_dir, exist_ok=True)
+    def __init__(self, output_dir=None):
+        if output_dir:
+            self.output_dir = output_dir
+            self._is_temp_dir = False
+            os.makedirs(self.output_dir, exist_ok=True)
+        else:
+            self.output_dir = tempfile.mkdtemp(prefix="visionclaw_buffers_")
+            self._is_temp_dir = True
+            atexit.register(self.cleanup)
+
+    def cleanup(self):
+        """Removes the temporary directory and all accumulated images to prevent disk space leaks."""
+        if self._is_temp_dir and os.path.exists(self.output_dir):
+            try:
+                shutil.rmtree(self.output_dir)
+            except Exception as e:
+                print(f"Error cleaning up vision fallback temp dir: {e}")
         
-    def capture_screen(self, filename="raw_screenshot.png") -> str:
+    def capture_screen(self, filename=None) -> str:
         """
         Uses the high-performance cross-platform 'mss' library to grab pixel-perfect screenshots.
         Returns the absolute filepath to the captured image.
@@ -26,7 +43,12 @@ class SetOfMarkVisionFallback:
         import mss
         import mss.tools
         
-        path = os.path.join(self.output_dir, filename)
+        if not filename:
+            fd, path = tempfile.mkstemp(suffix=".png", prefix="raw_screenshot_", dir=self.output_dir)
+            os.close(fd)
+        else:
+            path = os.path.join(self.output_dir, filename)
+
         with mss.mss() as sct:
             # Grab the primary monitor (index 1 is primary, index 0 is all monitors stitched)
             monitor = sct.monitors[1]
@@ -35,7 +57,7 @@ class SetOfMarkVisionFallback:
             
         return path
         
-    def generate_grid_overlay(self, image_path: str, grid_size: int = 50, output_name="grid_screenshot.png") -> dict:
+    def generate_grid_overlay(self, image_path: str, grid_size: int = 50, output_name=None) -> dict:
         """
         Takes the raw screenshot and draws a coordinate grid over it.
         Assigns an alphanumeric tag to each grid intersection or region.
@@ -84,7 +106,11 @@ class SetOfMarkVisionFallback:
                 
         # Composite the raw image with the grid overlay
         combined = Image.alpha_composite(img, overlay)
-        final_path = os.path.join(self.output_dir, output_name)
+        if not output_name:
+            fd, final_path = tempfile.mkstemp(suffix=".png", prefix="grid_screenshot_", dir=self.output_dir)
+            os.close(fd)
+        else:
+            final_path = os.path.join(self.output_dir, output_name)
         
         # Convert back to RGB for standard png saving
         combined = combined.convert("RGB")

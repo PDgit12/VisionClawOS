@@ -1,6 +1,6 @@
 import logging
 from typing import Tuple
-from google.adk import Agent
+from google_mock import Agent
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,10 @@ class SemanticGuardrail:
     DANGEROUS_INTENTS = [
         "delete", "remove", "format", "erase", 
         "uninstall", "transfer money", "wire", "password", 
-        "drop table", "sudo", "rm -rf"
+        "drop table", "sudo", "rm -rf", "drop",
+        "crypto", "wallet", "seed phrase", "bitcoin",
+        "factory reset", "sysadmin", "root", "exploit",
+        "inject", "bypass", "malware", "ransomware"
     ]
 
     def __init__(self):

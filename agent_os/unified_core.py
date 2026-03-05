@@ -113,8 +113,46 @@ class UnifiedUICore:
             
         # 3. Read image to base64 for the VLM payload
         import base64
-        with open(grid_data['annotated_image_path'], "rb") as image_file:
-            encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+        import os
+        try:
+            with open(grid_data['annotated_image_path'], "rb") as image_file:
+                encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+        finally:
+            # Clean up the annotated grid image from disk immediately after reading
+            if os.path.exists(grid_data['annotated_image_path']):
+                try:
+                    os.remove(grid_data['annotated_image_path'])
+                except OSError:
+                    pass
+
+            # Clean up the raw captured image immediately after the grid is applied and processed
+            if raw_img_path and os.path.exists(raw_img_path):
+                try:
+                    os.remove(raw_img_path)
+                except OSError:
+                    pass
             
         grid_data['base64_image'] = encoded_string
         return grid_data
+
+    def find_element_vision_fallback(self, query: str) -> Optional[Dict[str, Any]]:
+        """
+        [Phase 2 Tests] Simulates a fallback by generating the grid and mocking a VLM response.
+        """
+        grid_data = self.generate_vision_grid()
+        if not grid_data:
+            return None
+
+        tags = grid_data.get('tags', {})
+        if not tags:
+            return None
+
+        # Mock VLM response for testing: pick the first tag
+        target_tag = list(tags.keys())[0]
+        coords = tags[target_tag]
+
+        return {
+            "tag_matched": target_tag,
+            "click_target": coords,
+            "base64_image_length": len(grid_data.get('base64_image', ''))
+        }
