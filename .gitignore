@@ -1,0 +1,9 @@
+# Jarvis HQ — .gitignore
+.env
+*.log
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.DS_Store
+/tmp/jarvis_audio.wav

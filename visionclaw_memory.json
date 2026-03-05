@@ -1,0 +1,12 @@
+{
+    "Antigravity": {
+        "switch to calculator and click 8": {
+            "resolved_search_query": "",
+            "coordinates": {
+                "x": 50,
+                "y": 1050
+            },
+            "tier_used": "dynamic_search"
+        }
+    }
+}

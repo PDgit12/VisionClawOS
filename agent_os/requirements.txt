@@ -1,0 +1,3 @@
+Pillow==10.1.0
+PyAutoGUI==0.9.54
+requests==2.31.0

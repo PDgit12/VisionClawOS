@@ -1,0 +1,3 @@
+name = "coo"
+model = "llama3.2"
+system = "You are the COO. You manage the schedule and route tasks."
