@@ -1,7 +1,7 @@
 import logging
 import json
 from typing import List, Dict, Any
-from google.adk import Agent
+from google_mock import Agent
 
 logger = logging.getLogger(__name__)
 

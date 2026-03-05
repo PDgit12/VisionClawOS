@@ -9,6 +9,12 @@ from agent_os.ax_extractor import MacAccessibilityExtractor
 
 def test_native_injection():
     print("--- Phase 7: Deep Kernel Native Element Injection Test ---")
+
+    import sys
+    if sys.platform != "darwin":
+        print("SKIP: Phase 7 is a macOS-only feature (pyobjc). Skipping test on Linux/Windows.")
+        return
+
     extractor = MacAccessibilityExtractor()
     
     if not extractor.check_permissions(prompt=False):

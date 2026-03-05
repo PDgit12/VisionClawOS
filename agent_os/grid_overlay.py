@@ -5,8 +5,15 @@ class GridOverlay:
     def __init__(self, grid_size=100):
         self.grid_size = grid_size  # Size of each grid square in pixels
 
-    def apply_grid(self, image_path, output_path="grid_screen.png"):
+    def apply_grid(self, image_path, output_path=None):
         """Draws a coordinate grid over the image to assist the Vision Model."""
+        import tempfile
+        import os
+
+        if not output_path:
+            fd, output_path = tempfile.mkstemp(suffix=".png", prefix="grid_screen_")
+            os.close(fd)
+
         try:
             img = Image.open(image_path)
             draw = ImageDraw.Draw(img)

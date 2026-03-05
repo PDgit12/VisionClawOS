@@ -119,80 +119,91 @@ class VisionClawOrchestrator:
 
             if recalled_memory:
                 coords = recalled_memory.get('coordinates', {})
-                ax_path = recalled_memory.get('ax_path', [])
-                print(f"   [MEMORY HIT] Fast-tracking to Native Execution. Skipping perception.")
-
-                # Phase 5: Visual Confirmation even for memory hits
-                is_approved = self.visual_overlay.ask_permission(atomic_intent, int(coords['x']), int(coords['y']))
-                if not is_approved:
-                    print("   [HALT] User explicitly denied the action.")
-                    overall_success = False
-                    final_msg = "User Denied Action."
-                    continue
-
-                # Phase 7: Try Kernel-Level Injection first
-                if ax_path and self.unified_core.inject_native_click(ax_path):
-                    print(f"   [SUCCESS] Executed Native AXPress Kernel Injection at {coords} via Memory Topology.")
+                if not coords or 'x' not in coords or 'y' not in coords:
+                    print("   [MEMORY WARN] Recalled memory missing valid 'x' and 'y' coordinates.")
+                    recalled_memory = None
                 else:
-                    print(f"   [WARN] Native Injection missed or blocked. Falling back to Simulated Mouse Click at {coords}")
-                    if self.mouse_controller and hasattr(self.mouse_controller, 'move_to'):
-                        self.mouse_controller.move_to(coords['x'], coords['y'])
-                        if hasattr(self.mouse_controller, 'click'):
-                            self.mouse_controller.click()
+                    ax_path = recalled_memory.get('ax_path', [])
+                    print(f"   [MEMORY HIT] Fast-tracking to Native Execution. Skipping perception.")
+
+                    # Phase 5: Visual Confirmation even for memory hits
+                    is_approved = self.visual_overlay.ask_permission(atomic_intent, int(coords['x']), int(coords['y']))
+                    if not is_approved:
+                        print("   [HALT] User explicitly denied the action.")
+                        overall_success = False
+                        final_msg = "User Denied Action."
+                        continue
+
+                    # Phase 7: Try Kernel-Level Injection first
+                    if ax_path and self.unified_core.inject_native_click(ax_path):
+                        print(f"   [SUCCESS] Executed Native AXPress Kernel Injection at {coords} via Memory Topology.")
                     else:
-                        print(f"   (Mock) -> Mouse moved to X={coords['x']}, Y={coords['y']} and clicked.")
+                        print(f"   [WARN] Native Injection missed or blocked. Falling back to Simulated Mouse Click at {coords}")
+                        if self.mouse_controller and hasattr(self.mouse_controller, 'move_to'):
+                            self.mouse_controller.move_to(coords['x'], coords['y'])
+                            if hasattr(self.mouse_controller, 'click'):
+                                self.mouse_controller.click()
+                        else:
+                            print(f"   (Mock) -> Mouse moved to X={coords['x']}, Y={coords['y']} and clicked.")
 
-                return True, f"Executed targeted click on '{atomic_intent}' via Memory Topology."
+                    return True, f"Executed targeted click on '{atomic_intent}' via Memory Topology."
 
-            print("   [MEMORY MISS] No valid structural topology found. Piping to Action Layer.")
+            if not recalled_memory:
+                print("   [MEMORY MISS] No valid structural topology found. Piping to Action Layer.")
 
-            # -----------------------------------------------------------------
-            # STEP 4: ACTION RESOLUTION (FIND & CLICK)
-            # -----------------------------------------------------------------
-            print("\n[ORCHESTRATOR] 4. Booting ActionSelection Agent...")
+                # -----------------------------------------------------------------
+                # STEP 4: ACTION RESOLUTION (FIND & CLICK)
+                # -----------------------------------------------------------------
+                print("\n[ORCHESTRATOR] 4. Booting ActionSelection Agent...")
 
-            is_executed, action_msg, payload = self.action_agent.execute_action(atomic_intent)
+                is_executed, action_msg, payload = self.action_agent.execute_action(atomic_intent)
 
-            if is_executed and payload:
-                coords = payload.get("click_target", {})
-                ax_path = payload.get("ax_path", [])
+                if is_executed and payload:
+                    coords = payload.get("click_target", {})
+                    if not coords or 'x' not in coords or 'y' not in coords:
+                        print(f"   [FAILED] Resolved action payload missing coordinates: {payload}")
+                        overall_success = False
+                        final_msg = "Action Payload missing coordinates."
+                        break
 
-                # Phase 5: Visual Confirmation before executing the new perception
-                is_approved = self.visual_overlay.ask_permission(atomic_intent, int(coords['x']), int(coords['y']))
-                if not is_approved:
-                    print("   [HALT] User explicitly denied the resolved action.")
+                    ax_path = payload.get("ax_path", [])
+
+                    # Phase 5: Visual Confirmation before executing the new perception
+                    is_approved = self.visual_overlay.ask_permission(atomic_intent, int(coords['x']), int(coords['y']))
+                    if not is_approved:
+                        print("   [HALT] User explicitly denied the resolved action.")
+                        overall_success = False
+                        final_msg = "User Denied Action."
+                        break
+
+                    print(f"   [SUCCESS] User Approved. \n   -> {action_msg}")
+
+                    # Phase 7: Try Kernel-Level Injection first
+                    if ax_path and self.unified_core.inject_native_click(ax_path):
+                        print(f"   [SUCCESS] Executed Native AXPress Kernel Injection at {coords}.")
+                    else:
+                        if self.mouse_controller and hasattr(self.mouse_controller, 'move_to'):
+                             self.mouse_controller.move_to(coords['x'], coords['y'])
+                             if hasattr(self.mouse_controller, 'click'):
+                                 self.mouse_controller.click()
+                        else:
+                             print(f"   (Mock) -> Mouse moved to X={coords['x']}, Y={coords['y']} and clicked.")
+
+                    # Save structural topology
+                    print("   [MEMORY ENGRAVE] Saving OS Tree Hash to Memory for instantaneous 0-latency recall.")
+                    self.memory_bank.engrave(
+                        app_context,
+                        atomic_intent,
+                        {"click_target": coords, "source": "dynamic_search", "path": ax_path},
+                        tree_hash=current_tree_hash
+                    )
+
+                    final_msg = action_msg
+
+                else:
+                    print(f"   [FAILED] Action Agent returned: {action_msg}")
                     overall_success = False
-                    final_msg = "User Denied Action."
+                    final_msg = action_msg
                     break
-
-                print(f"   [SUCCESS] User Approved. \n   -> {action_msg}")
-
-                # Phase 7: Try Kernel-Level Injection first
-                if ax_path and self.unified_core.inject_native_click(ax_path):
-                    print(f"   [SUCCESS] Executed Native AXPress Kernel Injection at {coords}.")
-                else:
-                    if self.mouse_controller and hasattr(self.mouse_controller, 'move_to'):
-                         self.mouse_controller.move_to(coords['x'], coords['y'])
-                         if hasattr(self.mouse_controller, 'click'):
-                             self.mouse_controller.click()
-                    else:
-                         print(f"   (Mock) -> Mouse moved to X={coords['x']}, Y={coords['y']} and clicked.")
-
-                # Save structural topology
-                print("   [MEMORY ENGRAVE] Saving OS Tree Hash to Memory for instantaneous 0-latency recall.")
-                self.memory_bank.engrave(
-                    app_context, 
-                    atomic_intent, 
-                    {"click_target": coords, "source": "dynamic_search", "path": ax_path},
-                    tree_hash=current_tree_hash
-                )
-
-                final_msg = action_msg
-
-            else:
-                print(f"   [FAILED] Action Agent returned: {action_msg}")
-                overall_success = False
-                final_msg = action_msg
-                break
 
         return overall_success, final_msg

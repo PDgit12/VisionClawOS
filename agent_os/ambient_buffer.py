@@ -24,6 +24,7 @@ class AmbientPerceptionBuffer:
         
         # Double-ended queue to naturally age out old frames
         self.frame_buffer = collections.deque(maxlen=self.max_frames)
+        self.buffer_lock = threading.Lock()
         
         self.is_running = False
         self._thread = None
@@ -44,6 +45,19 @@ class AmbientPerceptionBuffer:
         self.is_running = False
         if self._thread:
             self._thread.join()
+
+        with self.buffer_lock:
+            for item in self.frame_buffer:
+                if "image" in item:
+                    try:
+                        item["image"].close()
+                    except Exception:
+                        pass
+            self.frame_buffer.clear()
+
+        if self._sct:
+            self._sct.close()
+
         logger.info("Ambient Buffer Thread Shutdown.")
 
     def _capture_loop(self):
@@ -60,11 +74,20 @@ class AmbientPerceptionBuffer:
                 # Resize down for memory efficiency in the buffer (1080p is too heavy for 10 frames)
                 img.thumbnail((800, 600)) 
                 
-                # Store it
-                self.frame_buffer.append({
-                    "timestamp": time.time(),
-                    "image": img
-                })
+                # Store it with explicit cleanup of popped items
+                with self.buffer_lock:
+                    if len(self.frame_buffer) == self.frame_buffer.maxlen:
+                        old_item = self.frame_buffer[0]
+                        if "image" in old_item:
+                            try:
+                                old_item["image"].close()
+                            except Exception:
+                                pass
+
+                    self.frame_buffer.append({
+                        "timestamp": time.time(),
+                        "image": img
+                    })
                 
             except Exception as e:
                 logger.error(f"Ambient capture failed: {e}")
@@ -73,4 +96,5 @@ class AmbientPerceptionBuffer:
 
     def get_latest_context(self) -> list:
         """Returns the current N-second rolling buffer of images."""
-        return list(self.frame_buffer)
+        with self.buffer_lock:
+            return list(self.frame_buffer)

@@ -28,11 +28,13 @@ class VisualConfirmationOverlay:
         
         try:
             # Spawn the isolated UI process. We capture stdout to get the JSON result.
+            # Implemented timeout to prevent the orchestrator thread from hanging indefinitely.
             result = subprocess.run(
                 [sys.executable, self.webview_script_path, intent, str(x), str(y)],
                 capture_output=True,
                 text=True,
-                check=False
+                check=False,
+                timeout=30  # 30-second failsafe timeout
             )
             
             # The webview script prints debug info to stderr, and exactly one JSON line to stdout.
@@ -51,6 +53,9 @@ class VisualConfirmationOverlay:
             logger.error(f"Decoupled UI returned unparseable output. Stdout: {stdout} | Stderr: {result.stderr}")
             return False
             
+        except subprocess.TimeoutExpired:
+            logger.error(f"Decoupled UI overlay timed out after 30 seconds.")
+            return False
         except Exception as e:
             logger.error(f"Failed to spawn decoupled UI overlay: {e}")
             return False
